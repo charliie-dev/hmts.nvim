@@ -90,9 +90,9 @@
   (#set! injection.combined)
 )
 
-; Firefox
+; Firefox and its forks
 (binding
-  attrpath: (_) @_path (#hmts-path? @_path "programs" "firefox" "profiles" ".*" "userChrome")
+  attrpath: (_) @_path (#hmts-path? @_path "programs" "(firefox|floorp|librewolf|thunderbird)" "profiles" ".*" "userC(hrome|ontent)")
   expression: (_ (string_fragment) @injection.content)
   (#set! injection.language "css")
   (#set! injection.combined)

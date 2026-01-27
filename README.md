@@ -96,8 +96,15 @@ automatically setup these arbitrary injections.
     - `programs.bash.loginExtra`
     - `programs.bash.logoutExtra`
     - `programs.bash.profileExtra`
-* Firefox (css language)
+* Firefox and its forks (css language)
     - `programs.firefox.profiles.*.userChrome`
+    - `programs.firefox.profiles.*.userContent`
+    - `programs.floorp.profiles.*.userChrome`
+    - `programs.floorp.profiles.*.userContent`
+    - `programs.librewolf.profiles.*.userChrome`
+    - `programs.librewolf.profiles.*.userContent`
+    - `programs.thunderbird.profiles.*.userChrome`
+    - `programs.thunderbird.profiles.*.userContent`
 * Wezterm (lua language)
     - `programs.wezterm.extraConfig`
 </details>
