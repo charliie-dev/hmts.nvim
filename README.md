@@ -111,6 +111,8 @@ automatically setup these arbitrary injections.
     - `services.openssh.extraConfig`
     - `programs.ssh.extraConfig`
     - `boot.initrd.network.ssh.extraConfig`
+* Fontconfig (xml language)
+    - `fonts.fontconfig.localConf`
 </details>
 
 > [!Warning]

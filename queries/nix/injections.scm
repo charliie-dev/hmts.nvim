@@ -142,3 +142,11 @@
   (#set! injection.language "ssh_config")
   (#set! injection.combined)
 )
+
+; Fontconfig
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "fonts" "fontconfig" "localConf")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "xml")
+  (#set! injection.combined)
+)
