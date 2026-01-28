@@ -113,6 +113,7 @@ automatically setup these arbitrary injections.
     - `boot.initrd.network.ssh.extraConfig`
 * Fontconfig (xml language)
     - `fonts.fontconfig.localConf`
+    - `fonts.fontconfig.configFile.*.text`
 </details>
 
 > [!Warning]

@@ -150,3 +150,10 @@
   (#set! injection.language "xml")
   (#set! injection.combined)
 )
+
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "fonts" "fontconfig" "configFile" ".*" "text")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "xml")
+  (#set! injection.combined)
+)
