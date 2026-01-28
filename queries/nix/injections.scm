@@ -121,3 +121,24 @@
   (#set! injection.language "css")
   (#set! injection.combined)
 )
+
+; SSH
+; https://search.nixos.org/options?query=ssh.extraConfig
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" "openssh" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "ssh_config")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "programs" "ssh" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "ssh_config")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "boot" "initrd" "network" "ssh" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "ssh_config")
+  (#set! injection.combined)
+)

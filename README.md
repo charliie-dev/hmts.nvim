@@ -107,6 +107,10 @@ automatically setup these arbitrary injections.
     - `programs.thunderbird.profiles.*.userContent`
 * Wezterm (lua language)
     - `programs.wezterm.extraConfig`
+* SSH (ssh_config language)
+    - `services.openssh.extraConfig`
+    - `programs.ssh.extraConfig`
+    - `boot.initrd.network.ssh.extraConfig`
 </details>
 
 > [!Warning]
