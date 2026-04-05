@@ -124,7 +124,12 @@ end
 ---@param predicate string[]
 ---@return boolean
 local function hmts_path_handler(match, _, bufnr, predicate)
-	local node = match[predicate[2]]:parent()
+	local capture = match[predicate[2]]
+	-- nvim 0.12: iter_matches may yield nil or invalid nodes
+	if not capture or type(capture) ~= 'userdata' or not capture.parent then
+		return false
+	end
+	local node = capture:parent()
 	local target_path = vim.list_slice(predicate, 3, nil)
 
 	while node do
@@ -153,6 +158,10 @@ end
 ---@param metadata table<string, string>
 local function hmts_inject_handler(match, _, bufnr, predicate, metadata)
 	local path_node = match[predicate[2]]
+	-- nvim 0.12: iter_matches may yield nil or invalid nodes
+	if not path_node or type(path_node) ~= 'userdata' or not path_node.parent then
+		return
+	end
 	local filename = find_filename_in_parent_node(path_node, bufnr)
 	if filename == nil then
 		return
