@@ -150,10 +150,56 @@
   (#set! injection.language "xml")
   (#set! injection.combined)
 )
-
 (binding
   attrpath: (_) @_path (#hmts-path? @_path "fonts" "fontconfig" "configFile" ".*" "text")
   expression: (_ (string_fragment) @injection.content)
   (#set! injection.language "xml")
+  (#set! injection.combined)
+)
+
+; Nginx
+; https://search.nixos.org/options?query=services.nginx.%20config
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" "nginx" "((events|stream|(prep|app)end)C|c)onfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" "nginx" "((append|common)H|h)ttpConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" "nginx" "upstreams" ".*" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" "nginx" "virtualHosts" ".*" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" "nginx" "virtualHosts" ".*" "locations" ".*" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
+  (#set! injection.combined)
+)
+; https://search.nixos.org/options?query=services.%20nginx.%20config
+; https://github.com/search?q=repo%3ANixOS%2Fnixpkgs%20nginx%2Fvhost-options.nix&type=code
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" ".*" "nginx" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
+  (#set! injection.combined)
+)
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "services" ".*" "nginx" "locations" ".*" "extraConfig")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "nginx")
   (#set! injection.combined)
 )

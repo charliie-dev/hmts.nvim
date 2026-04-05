@@ -114,6 +114,20 @@ automatically setup these arbitrary injections.
 * Fontconfig (xml language)
     - `fonts.fontconfig.localConf`
     - `fonts.fontconfig.configFile.*.text`
+* Nginx (nginx language)
+    - `services.nginx.config`
+    - `services.nginx.eventsConfig`
+    - `services.nginx.streamConfig`
+    - `services.nginx.prependConfig`
+    - `services.nginx.appendConfig`
+    - `services.nginx.httpConfig`
+    - `services.nginx.commonHttpConfig`
+    - `services.nginx.appendHttpConfig`
+    - `services.nginx.upstreams.*.extraConfig`
+    - `services.nginx.virtualHosts.*.extraConfig`
+    - `services.nginx.virtualHosts.*.locations.*.extraConfig`
+    - `services.*.nginx.extraConfig`
+    - `services.*.nginx.locations.*.extraConfig`
 </details>
 
 > [!Warning]
