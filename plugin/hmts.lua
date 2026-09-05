@@ -127,7 +127,14 @@ local function match_filename(filename)
 	-- Legacy detectors require a buffer. An empty scratch buffer avoids reading host Nix content.
 	local buffer = vim.api.nvim_create_buf(false, true)
 	local ok, fallback = pcall(vim.filetype.match, { filename = filename, buf = buffer })
-	vim.api.nvim_buf_delete(buffer, { force = true })
+	if not pcall(vim.api.nvim_buf_delete, buffer, { force = true }) then
+		-- Highlighter redraws hold textlock; delete the scratch buffer on the next event-loop turn.
+		vim.schedule(function()
+			if vim.api.nvim_buf_is_valid(buffer) then
+				vim.api.nvim_buf_delete(buffer, { force = true })
+			end
+		end)
+	end
 	if ok then
 		return fallback
 	end

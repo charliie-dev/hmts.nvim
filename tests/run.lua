@@ -282,6 +282,31 @@ test("filename callbacks do not leak buffers or change the source", function()
 	end)
 end)
 
+test("highlighter redraw cleans legacy filename buffers after textlock", function()
+	local original = vim.api.nvim_get_current_buf()
+	with_source([[{ home.file.".bashrc".text = ''echo before''; }]], function(buf)
+		vim.api.nvim_set_current_buf(buf)
+		local before = vim.api.nvim_list_bufs()
+		vim.treesitter.start(buf, "nix")
+		for i = 1, 10 do
+			vim.v.errmsg = ""
+			vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "{ home.file.\".bashrc\".text = ''echo " .. i .. "''; }" })
+			vim.cmd("redraw")
+			assert(
+				vim.wait(100, function()
+					return vim.deep_equal(vim.api.nvim_list_bufs(), before)
+				end),
+				"highlighter redraw leaked a temporary buffer"
+			)
+			equal(vim.v.errmsg, "", "highlighter redraw error")
+		end
+		local highlighter = assert(vim.treesitter.highlighter.active[buf], "highlighter did not start")
+		assert(highlighter.redraw_count > 0, "test did not exercise highlighter redraw")
+		vim.treesitter.stop(buf)
+		vim.api.nvim_set_current_buf(original)
+	end)
+end)
+
 local version = vim.version()
 print(
 	string.format(
