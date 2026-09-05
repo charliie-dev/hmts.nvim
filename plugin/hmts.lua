@@ -117,16 +117,29 @@ local function find_filename_in_parent_node(path_node, bufnr)
 	end
 end
 
+local is_list = vim.islist or vim.tbl_islist
+
+--- Resolve capture arrays using the last node, as in Neovim's legacy single-node mode.
+---@param captured TSNode|TSNode[]|nil
+---@return TSNode|nil
+local function resolve_node(captured)
+	if is_list(captured) then
+		captured = captured[#captured]
+	end
+	if type(captured) == "userdata" and captured.parent then
+		return captured
+	end
+end
+
 --- Checks if the given capture is located at the end of the given nix path. Every node can be matched by a regex.
----@param match table<string, TSNode>
+---@param match table<integer, TSNode|TSNode[]>
 ---@param _ string
 ---@param bufnr integer
 ---@param predicate string[]
 ---@return boolean
 local function hmts_path_handler(match, _, bufnr, predicate)
-	local capture = match[predicate[2]]
-	-- nvim 0.12: iter_matches may yield nil or invalid nodes
-	if not capture or type(capture) ~= 'userdata' or not capture.parent then
+	local capture = resolve_node(match[predicate[2]])
+	if not capture then
 		return false
 	end
 	local node = capture:parent()
@@ -151,15 +164,14 @@ end
 
 --- Detects the language of the injection from the file extension of the filename contained in the nix path of the given
 --- capture.
----@param match table<string, TSNode>
----@param _ string
----@param bufnr integer
----@param predicate string[]
+---@param match table<integer, TSNode|TSNode[]>
+---@param _ integer
+---@param bufnr integer|string
+---@param predicate (string|integer)[]
 ---@param metadata table<string, string>
 local function hmts_inject_handler(match, _, bufnr, predicate, metadata)
-	local path_node = match[predicate[2]]
-	-- nvim 0.12: iter_matches may yield nil or invalid nodes
-	if not path_node or type(path_node) ~= 'userdata' or not path_node.parent then
+	local path_node = resolve_node(match[predicate[2]])
+	if not path_node then
 		return
 	end
 	local filename = find_filename_in_parent_node(path_node, bufnr)
@@ -176,6 +188,6 @@ local function hmts_inject_handler(match, _, bufnr, predicate, metadata)
 	metadata["injection.language"] = lang
 end
 
-local opts = vim.fn.has("nvim-0.10") == 1 and { force = true, all = false } or true
+local opts = vim.fn.has("nvim-0.10") == 1 and { force = true, all = true } or true
 vim.treesitter.query.add_predicate("hmts-path?", hmts_path_handler, opts)
 vim.treesitter.query.add_directive("hmts-inject!", hmts_inject_handler, opts)
