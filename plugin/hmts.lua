@@ -117,6 +117,22 @@ local function hmts_path_handler(match, _, source, predicate)
 	return true
 end
 
+---@param filename string
+---@return string|nil
+local function match_filename(filename)
+	local alias = vim.filetype.match({ filename = filename })
+	if alias or vim.fn.has("nvim-0.11") == 1 then
+		return alias
+	end
+	-- Legacy detectors require a buffer. An empty scratch buffer avoids reading host Nix content.
+	local buffer = vim.api.nvim_create_buf(false, true)
+	local ok, fallback = pcall(vim.filetype.match, { filename = filename, buf = buffer })
+	vim.api.nvim_buf_delete(buffer, { force = true })
+	if ok then
+		return fallback
+	end
+end
+
 --- Infer the filename from the attribute immediately before text, including nested attribute sets.
 ---@param match table<integer, TSNode|TSNode[]>
 ---@param _ integer
@@ -136,11 +152,7 @@ local function hmts_inject_handler(match, _, source, predicate, metadata)
 	if not filename or filename == "" then
 		return
 	end
-	local alias = vim.filetype.match({ filename = filename })
-	-- Before 0.11, the .sh detector requires a buffer; the host Nix buffer is not shell content.
-	if not alias and vim.fn.has("nvim-0.11") == 0 and filename:sub(-3) == ".sh" then
-		alias = "sh"
-	end
+	local alias = match_filename(filename)
 	if alias then
 		metadata["injection.language"] = vim.treesitter.language.get_lang(alias)
 	end

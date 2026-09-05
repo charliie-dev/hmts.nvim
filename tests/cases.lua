@@ -26,7 +26,17 @@ end
 
 for _, prefix in ipairs({ "home.file", "xdg.configFile" }) do
 	local parent, key = prefix:match("^(.-)%.(.*)$")
-	for _, file in ipairs({ { "init.lua", "lua" }, { "script.sh", "bash" }, { "style.css", "css" } }) do
+	for _, file in ipairs({
+		{ "init.lua", "lua" },
+		{ "script.sh", "bash" },
+		{ "style.css", "css" },
+		{ ".bashrc", "bash" },
+		{ ".bash_profile", "bash" },
+		{ ".profile", "bash" },
+		{ "bashrc", "bash" },
+		{ "PKGBUILD", "bash" },
+		{ "script.bash", "bash" },
+	}) do
 		local filename, lang = unpack(file)
 		local text = "''\n" .. samples[lang] .. "\n''"
 		add(

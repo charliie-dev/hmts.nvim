@@ -246,6 +246,12 @@ for _, fixture in ipairs({
 	{ "probe.lua", "return 1", "lua" },
 	{ "probe.sh", "echo regression", "bash" },
 	{ "probe.css", "body { color: red; }", "css" },
+	{ ".bashrc", "echo regression", "bash" },
+	{ ".bash_profile", "echo regression", "bash" },
+	{ ".profile", "echo regression", "bash" },
+	{ "bashrc", "echo regression", "bash" },
+	{ "PKGBUILD", "echo regression", "bash" },
+	{ "probe.bash", "echo regression", "bash" },
 }) do
 	test("source-string filename injection " .. fixture[1], function()
 		local source = '{ home.file."' .. fixture[1] .. "\" = { text = ''" .. fixture[2] .. "''; }; }"
@@ -255,6 +261,26 @@ for _, fixture in ipairs({
 		assert(#child:trees() > 0 and not child:trees()[1]:root():has_error(), "invalid injected tree")
 	end)
 end
+
+test("filename callbacks do not leak buffers or change the source", function()
+	vim.filetype.add({
+		extension = {
+			hmts_throw = function()
+				error("test filename callback failure")
+			end,
+		},
+	})
+	local source = [[{ home.file."test.hmts_throw".text = ''return 1''; home.file.".bashrc".text = ''echo ok''; }]]
+	with_source(source, function(buf, _, tree)
+		local before = vim.api.nvim_list_bufs()
+		for _ = 1, 3 do
+			for _ in injections:iter_matches(tree, buf) do
+			end
+		end
+		equal(vim.api.nvim_list_bufs(), before, "temporary filename buffers must be deleted even after errors")
+		equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), { source }, "filename detection changed the Nix source")
+	end)
+end)
 
 local version = vim.version()
 print(
