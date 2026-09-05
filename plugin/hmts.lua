@@ -1,120 +1,21 @@
---- This file contains the implementation of the hmts-path? and hmts-inject! predicates.
+--- Implement the hmts-path? predicate and hmts-inject! directive.
 
---- TODO: find a way to properly get these types in scope for the language server
---- @alias TSNode userdata
---- @alias vim.regex userdata
+local compiled_regexes = setmetatable({}, {
+	__index = function(cache, pattern)
+		local magic_prefixes = { ["\\v"] = true, ["\\m"] = true, ["\\M"] = true, ["\\V"] = true }
+		local expression = magic_prefixes[pattern:sub(1, 2)] and pattern or "\\v" .. pattern
+		local regex = vim.regex(expression)
+		rawset(cache, pattern, regex)
+		return regex
+	end,
+})
 
---- Returns a compiled vim regex for the given pattern. The regex is cached in a table to avoid recompilation.
 ---@param pattern string
----@return vim.regex
-local function get_regex(pattern)
-	local magic_prefixes = { ["\\v"] = true, ["\\m"] = true, ["\\M"] = true, ["\\V"] = true }
-	local function check_magic(str)
-		if string.len(str) < 2 or magic_prefixes[string.sub(str, 1, 2)] then
-			return str
-		end
-		return "\\v" .. str
-	end
-
-	local compiled_vim_regexes = setmetatable({}, {
-		__index = function(t, pat)
-			local res = vim.regex(check_magic(pat))
-			rawset(t, pat, res)
-			return res
-		end,
-	})
-
-	return compiled_vim_regexes[pattern]
-end
-
---- Checks if the given string matches the given regex pattern.
----@param pattern string
----@param str string
+---@param text string
 ---@return boolean
-local function regex_match(pattern, str)
-	local regex = get_regex(pattern)
-	return regex:match_str(str) ~= nil
-end
-
---- Compares the given nix path with the given target path. The target path is modified in place, with the matching
---- nodes removed.
----@param target_path string[]
----@param node_path string[]
----@return boolean
-local function path_diff(target_path, node_path)
-	local is_match = false
-
-	while true do
-		if
-			#node_path == 0
-			or #target_path == 0
-			or not regex_match(target_path[#target_path], node_path[#node_path])
-		then
-			break
-		end
-		is_match = true
-		table.remove(target_path)
-		table.remove(node_path)
-	end
-
-	return is_match
-end
-
---- Returns the text of the given path node.
----@param node TSNode
----@param bufnr integer
----@return string|nil
-local function get_text_from_path_node(node, bufnr)
-	if node:type() == "identifier" then
-		return vim.treesitter.get_node_text(node, bufnr)
-	elseif node:type() == "string_expression" then
-		return vim.treesitter.get_node_text(node:child(0), bufnr)
-	end
-
-	return nil
-end
-
---- Returns the nix path of the given attrpath node as a list of strings.
----@param attrpath TSNode
----@param bufnr integer
----@return string[]
-local function attrpath_to_strings(attrpath, bufnr)
-	local path = {}
-
-	for _, node in ipairs(attrpath:field("attr")) do
-		local text = get_text_from_path_node(node, bufnr)
-		table.insert(path, text)
-	end
-
-	return path
-end
-
---- Returns the filename contained in the parent of the given node.
----@param path_node TSNode
----@param bufnr integer
----@return string|nil
-local function find_filename_in_parent_node(path_node, bufnr)
-	local text = vim.treesitter.get_node_text(path_node, bufnr)
-	local _, _, filename = string.find(text, "(.*)%.text$")
-
-	if filename == nil then
-		return nil
-	end
-
-	filename = string.sub(filename, 2, -2)
-
-	if filename ~= nil then
-		return filename
-	end
-
-	local parent = path_node:parent()
-	while parent do
-		if parent:type() == "binding" then
-			local attrpath = parent:field("attrpath")[1]
-			return get_text_from_path_node(attrpath, bufnr)
-		end
-		parent = parent:parent()
-	end
+local function regex_match(pattern, text)
+	local first, last = compiled_regexes[pattern]:match_str(text)
+	return first == 0 and last == #text
 end
 
 local is_list = vim.islist or vim.tbl_islist
@@ -131,61 +32,113 @@ local function resolve_node(captured)
 	end
 end
 
---- Checks if the given capture is located at the end of the given nix path. Every node can be matched by a regex.
+--- Return only literal attribute names; interpolations cannot be evaluated by Tree-sitter.
+---@param node TSNode
+---@param source integer|string
+---@return string|nil
+local function get_text_from_path_node(node, source)
+	if node:type() == "identifier" then
+		return vim.treesitter.get_node_text(node, source)
+	elseif node:type() == "string_expression" then
+		local fragments = {}
+		for child in node:iter_children() do
+			if child:named() then
+				if child:type() ~= "string_fragment" then
+					return nil
+				end
+				table.insert(fragments, vim.treesitter.get_node_text(child, source))
+			end
+		end
+		return table.concat(fragments)
+	end
+end
+
+--- Collect only direct attribute-set parents, not bindings inside let expressions or functions.
+---@param path_node TSNode
+---@return TSNode[]
+local function get_path_nodes(path_node)
+	local path = {}
+	if path_node:type() ~= "attrpath" then
+		return path
+	end
+	local binding = path_node:parent()
+	while binding and binding:type() == "binding" do
+		local attrpath = binding:field("attrpath")[1]
+		if not attrpath then
+			return {}
+		end
+		local attrs = attrpath:field("attr")
+		for i = #attrs, 1, -1 do
+			table.insert(path, 1, attrs[i])
+		end
+		local binding_set = binding:parent()
+		local expression = binding_set and binding_set:parent()
+		if
+			not expression
+			or (expression:type() ~= "attrset_expression" and expression:type() ~= "rec_attrset_expression")
+		then
+			break
+		end
+		binding = expression:parent()
+	end
+	return path
+end
+
+--- Match a suffix of the attribute path, with each regex matching a complete segment.
 ---@param match table<integer, TSNode|TSNode[]>
----@param _ string
----@param bufnr integer
----@param predicate string[]
+---@param _ integer
+---@param source integer|string
+---@param predicate (string|integer)[]
 ---@return boolean
-local function hmts_path_handler(match, _, bufnr, predicate)
+local function hmts_path_handler(match, _, source, predicate)
 	local capture = resolve_node(match[predicate[2]])
 	if not capture then
 		return false
 	end
-	local node = capture:parent()
-	local target_path = vim.list_slice(predicate, 3, nil)
-
-	while node do
-		if #target_path == 0 then
-			return true
-		end
-		if node:type() == "binding" then
-			local path_node = node:field("attrpath")[1]
-			local is_match = path_diff(target_path, attrpath_to_strings(path_node, bufnr))
-			if not is_match then
+	local path = get_path_nodes(capture)
+	local count = #predicate - 2
+	if count == 0 or #path < count then
+		return false
+	end
+	for i = 1, count do
+		local node = path[#path - count + i]
+		local pattern = predicate[i + 2]
+		local text = get_text_from_path_node(node, source)
+		if text then
+			if not regex_match(pattern, text) then
 				return false
 			end
+		elseif pattern ~= ".*" or (node:type() ~= "interpolation" and node:type() ~= "string_expression") then
+			return false
 		end
-		node = node:parent()
 	end
-
-	return false
+	return true
 end
 
---- Detects the language of the injection from the file extension of the filename contained in the nix path of the given
---- capture.
+--- Infer the filename from the attribute immediately before text, including nested attribute sets.
 ---@param match table<integer, TSNode|TSNode[]>
 ---@param _ integer
----@param bufnr integer|string
+---@param source integer|string
 ---@param predicate (string|integer)[]
 ---@param metadata table<string, string>
-local function hmts_inject_handler(match, _, bufnr, predicate, metadata)
-	local path_node = resolve_node(match[predicate[2]])
-	if not path_node then
+local function hmts_inject_handler(match, _, source, predicate, metadata)
+	local capture = resolve_node(match[predicate[2]])
+	if not capture then
 		return
 	end
-	local filename = find_filename_in_parent_node(path_node, bufnr)
-	if filename == nil then
+	local path = get_path_nodes(capture)
+	if #path < 2 or get_text_from_path_node(path[#path], source) ~= "text" then
 		return
 	end
-	local alias = vim.filetype.match({ filename = filename })
-
-	if alias == nil then
+	local filename = get_text_from_path_node(path[#path - 1], source)
+	if not filename or filename == "" then
 		return
 	end
-
-	local lang = vim.treesitter.language.get_lang(alias)
-	metadata["injection.language"] = lang
+	-- Older Neovim filename callbacks require a buffer, even for extensions such as .sh.
+	local alias = vim.filetype.match({ filename = filename, buf = type(source) == "number" and source or nil })
+	if alias then
+		metadata["injection.language"] = vim.treesitter.language.get_lang(alias)
+	end
 end
 
 local opts = vim.fn.has("nvim-0.10") == 1 and { force = true, all = true } or true
