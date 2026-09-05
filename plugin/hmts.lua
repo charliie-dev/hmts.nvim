@@ -4,7 +4,7 @@ local compiled_regexes = setmetatable({}, {
 	__index = function(cache, pattern)
 		local magic_prefixes = { ["\\v"] = true, ["\\m"] = true, ["\\M"] = true, ["\\V"] = true }
 		local expression = magic_prefixes[pattern:sub(1, 2)] and pattern or "\\v" .. pattern
-		local regex = vim.regex(expression)
+		local regex = vim.regex("\\m^\\%(" .. expression .. "\\m\\)$")
 		rawset(cache, pattern, regex)
 		return regex
 	end,
@@ -14,8 +14,7 @@ local compiled_regexes = setmetatable({}, {
 ---@param text string
 ---@return boolean
 local function regex_match(pattern, text)
-	local first, last = compiled_regexes[pattern]:match_str(text)
-	return first == 0 and last == #text
+	return compiled_regexes[pattern]:match_str(text) ~= nil
 end
 
 local is_list = vim.islist or vim.tbl_islist
@@ -80,6 +79,9 @@ local function get_path_nodes(path_node)
 			break
 		end
 		binding = expression:parent()
+		while binding and binding:type() == "parenthesized_expression" do
+			binding = binding:parent()
+		end
 	end
 	return path
 end
@@ -134,8 +136,11 @@ local function hmts_inject_handler(match, _, source, predicate, metadata)
 	if not filename or filename == "" then
 		return
 	end
-	-- Older Neovim filename callbacks require a buffer, even for extensions such as .sh.
-	local alias = vim.filetype.match({ filename = filename, buf = type(source) == "number" and source or nil })
+	local alias = vim.filetype.match({ filename = filename })
+	-- Before 0.11, the .sh detector requires a buffer; the host Nix buffer is not shell content.
+	if not alias and vim.fn.has("nvim-0.11") == 0 and filename:sub(-3) == ".sh" then
+		alias = "sh"
+	end
 	if alias then
 		metadata["injection.language"] = vim.treesitter.language.get_lang(alias)
 	end

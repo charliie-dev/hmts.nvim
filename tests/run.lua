@@ -132,6 +132,32 @@ with_source(
 	end
 )
 
+for _, pattern in ipairs({
+	"(foo|foobar)",
+	"(foobar|foo)",
+	"foo.{-}",
+	"\\v(foo|foobar)",
+	"\\m\\(foo\\|foobar\\)",
+	"\\Mfoobar",
+	"\\Vfoobar",
+}) do
+	test("whole-segment regex " .. pattern, function()
+		with_source([[{ programs.wezterm.foobar = "content"; }]], function(buf, _, tree)
+			local query = vim.treesitter.query.parse(
+				"nix",
+				'(binding attrpath: (attrpath) @_path (#hmts-path? @_path "programs" "wezterm" '
+					.. string.format("%q", pattern)
+					.. "))"
+			)
+			local count = 0
+			for _ in query:iter_matches(tree, buf) do
+				count = count + 1
+			end
+			equal(count, 1, "regex must be anchored during matching, not after choosing an alternative")
+		end)
+	end)
+end
+
 local metadata_only = {}
 for _, case in ipairs(dofile(root .. "/tests/cases.lua")) do
 	test(case.name, function()
@@ -216,13 +242,19 @@ test("mixed injections stay inside strings and update after edits", function()
 	)
 end)
 
-test("source-string parser uses shipped filename injection", function()
-	local source = [[{ home.file."probe.lua" = { text = ''return 1''; }; }]]
-	local parser = vim.treesitter.get_string_parser(source, "nix")
-	parser:parse(true)
-	local child = assert(parser:children().lua, "source-string parser did not inject Lua")
-	assert(#child:trees() > 0 and not child:trees()[1]:root():has_error(), "invalid injected Lua tree")
-end)
+for _, fixture in ipairs({
+	{ "probe.lua", "return 1", "lua" },
+	{ "probe.sh", "echo regression", "bash" },
+	{ "probe.css", "body { color: red; }", "css" },
+}) do
+	test("source-string filename injection " .. fixture[1], function()
+		local source = '{ home.file."' .. fixture[1] .. "\" = { text = ''" .. fixture[2] .. "''; }; }"
+		local parser = vim.treesitter.get_string_parser(source, "nix")
+		parser:parse(true)
+		local child = assert(parser:children()[fixture[3]], "source-string parser did not inject " .. fixture[3])
+		assert(#child:trees() > 0 and not child:trees()[1]:root():has_error(), "invalid injected tree")
+	end)
+end
 
 local version = vim.version()
 print(

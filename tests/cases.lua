@@ -116,6 +116,13 @@ option("security.polkit.extraConfig", "javascript")
 option("programs.waybar.style", "css")
 option("programs.wezterm.extraConfig", "lua")
 add("nested Wezterm", "{ programs = { wezterm = { extraConfig = ''return 1''; }; }; }", "lua", { clean_child = true })
+add("parenthesized Wezterm", "{ programs = ({ wezterm.extraConfig = ''return 1''; }); }", "lua", { clean_child = true })
+add(
+	"parenthesized nested filename",
+	[[{ home = (({ file."probe.lua" = ({ text = ''return 1''; }); })); }]],
+	"lua",
+	{ clean_child = true }
+)
 add(
 	"Wezterm interpolation keeps both fragments",
 	[[{
@@ -214,6 +221,10 @@ add("no unrelated function scope", [[{ programs = ignored: { wezterm.extraConfig
 add("no unrelated argument default", [[{ programs = ({ ignored ? { wezterm.extraConfig = ''return 1''; } }: {}); }]])
 add("ordinary root string", "''return 1''")
 add("ordinary attribute", binding("unrelated", "lua"))
+add(
+	"unknown filename must not inherit the host Nix shebang",
+	'#!/usr/bin/env nix-shell\n{ home.file."file.unknown_hmts_extension".text = "contents"; }'
+)
 add("malformed root", "{ broken =", nil, { malformed = true })
 add("malformed filename", [[{ home.file.${}.text = ''return 1''; }]], nil, { malformed = true })
 
