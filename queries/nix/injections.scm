@@ -75,7 +75,7 @@
 ; Zsh
 (binding
   attrpath: (_) @_path
-  (#hmts-path? @_path "programs" "zsh" "(completionInit|envExtra|initContent|loginExtra|logoutExtra|profileExtra)$")
+  (#hmts-path? @_path "programs" "zsh" "(completionInit|envExtra|initContent|initExtra(BeforeCompInit|First)?|loginExtra|logoutExtra|profileExtra)$")
   expression: (_ (string_fragment) @injection.content)
   (#set! injection.language "bash")
   (#set! injection.combined)
@@ -103,6 +103,14 @@
   attrpath: (_) @_path (#hmts-path? @_path "security" "polkit" "extraConfig")
   expression: (_ (string_fragment) @injection.content)
   (#set! injection.language "javascript")
+  (#set! injection.combined)
+)
+
+; Nixvim
+(binding
+  attrpath: (_) @_path (#hmts-path? @_path "programs" "nixvim" "plugins" ".*" "luaConfig" "(pre|post)")
+  expression: (_ (string_fragment) @injection.content)
+  (#set! injection.language "lua")
   (#set! injection.combined)
 )
 
